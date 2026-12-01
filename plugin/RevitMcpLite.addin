@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>Revit MCP Lite</Name>
+    <Assembly>RevitMcpLite/RevitMcpLite.dll</Assembly>
+    <FullClassName>RevitMcpLite.Core.Application</FullClassName>
+    <ClientId>2DFEC1C4-D3C2-4C89-B9DC-655F660FBF3E</ClientId>
+    <VendorId>TripleZeroLabs</VendorId>
+    <VendorDescription>https://github.com/TripleZeroLabs/Revit-MCP-Server-Lite</VendorDescription>
+  </AddIn>
+</RevitAddIns>

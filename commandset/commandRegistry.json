@@ -1,0 +1,9 @@
+{
+  "commands": [
+    {
+      "commandName": "say_hello",
+      "description": "Connection check: returns the Revit version and active document",
+      "assemblyPath": "RevitMcpLite.CommandSet/{VERSION}/RevitMcpLite.CommandSet.dll"
+    }
+  ]
+}
