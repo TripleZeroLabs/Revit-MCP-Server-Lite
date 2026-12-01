@@ -27,6 +27,9 @@ namespace RevitMcpLite.Core
         private const int PortRangeEnd = 8099;
         private const string PortFileName = "mcp-port.txt";
 
+        /// <summary>Address the server listens on. Loopback only: not reachable from other machines.</summary>
+        public const string Host = "127.0.0.1";
+
         private int _port = PortRangeStart;
         private UIApplication _uiApp;
         private ICommandRegistry _commandRegistry;

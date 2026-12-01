@@ -23,7 +23,7 @@ function isValidPort(port: number): boolean {
 /**
  * Find the port the add-in is listening on.
  * 1. REVIT_MCP_PORT environment variable, if set (any valid TCP port).
- * 2. mcp-port.txt written by the add-in while its MCP Switch is on, scanning
+ * 2. mcp-port.txt written by the add-in while its MCP Server button is on, scanning
  *    Revit Addins folders from newest to oldest year.
  * 3. The first port of the range.
  */
@@ -130,7 +130,7 @@ export async function withRevitConnection<T>(
         if (attempt >= MAX_RETRIES - 1) {
           throw new Error(
             `Cannot connect to Revit on port ${port} after ${MAX_RETRIES} attempts. ` +
-              "Make sure Revit is open and the MCP Switch on the Revit MCP Lite ribbon panel is on."
+              "Make sure Revit is open and MCP Server on the Revit MCP Lite ribbon panel is turned on."
           );
         }
 

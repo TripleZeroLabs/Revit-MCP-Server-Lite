@@ -53,8 +53,11 @@ The installer writes a ready-to-paste snippet to `%LocalAppData%\RevitMcpLite\mc
 ## Use
 
 1. Open Revit and a project.
-2. On the **Add-Ins** tab, in the **Revit MCP Lite** panel, click **MCP Switch**. This has to be done once per Revit session.
+2. On the **Add-Ins** tab, in the **Revit MCP Lite** panel, click **MCP Server**. This has to be done once per Revit session.
+   A window confirms the server is on and shows its address; the button's icon shows the current state.
 3. In your AI client, ask it to call `say_hello`. It returns the Revit version and the active document.
+
+Click **MCP Server** again to turn it off.
 
 The add-in listens on the first free port in 8090-8099 and records it in `mcp-port.txt` in its install folder, where the
 MCP server finds it. Set the `REVIT_MCP_PORT` environment variable in the client's server entry to force a specific port.
@@ -91,7 +94,7 @@ Pushing a tag such as `v1.0.0` runs `.github/workflows/release.yml`, which build
 
 | Path | What it is |
 |---|---|
-| `plugin/` | Revit add-in: ribbon button, socket listener, command loading |
+| `plugin/` | Revit add-in: ribbon button, status window, socket listener, command loading |
 | `commandset/` | Revit-side commands (the sample tool) and `commandRegistry.json` |
 | `server/` | MCP server (TypeScript), bundled to a single `index.mjs` |
 | `installer/` | Inno Setup script and the client configuration script |
@@ -101,4 +104,5 @@ Pushing a tag such as `v1.0.0` runs `.github/workflows/release.yml`, which build
 
 MIT, see [LICENSE](LICENSE). The add-in and server core derive from
 [LuDattilo/revit-mcp-server](https://github.com/LuDattilo/revit-mcp-server) and its upstream projects
-(mcp-servers-for-revit, revit-mcp). The add-in uses the [RevitMCPSDK](https://www.nuget.org/packages/RevitMCPSDK) package.
+(mcp-servers-for-revit, revit-mcp). The add-in uses the [RevitMCPSDK](https://www.nuget.org/packages/RevitMCPSDK) package,
+and its windows use the [OS2 WPF theme](https://github.com/TripleZeroLabs/TripleZeroLabs.Os2).

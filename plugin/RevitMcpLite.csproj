@@ -50,10 +50,14 @@
         <PackageReference Include="Nice3point.Revit.Api.RevitAPI" Version="$(RevitVersion).*"/>
         <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" Version="$(RevitVersion).*"/>
         <PackageReference Include="RevitMCPSDK" Version="$(RevitVersion).*"/>
+        <!-- OS2 WPF theme for the add-in's windows. -->
+        <PackageReference Include="TripleZeroLabs.Os2" Version="0.3.0"/>
     </ItemGroup>
     <ItemGroup>
-        <Resource Include="Core\Resources\icon-16.png"/>
-        <Resource Include="Core\Resources\icon-32.png"/>
+        <Resource Include="Core\Resources\server-off-16.png"/>
+        <Resource Include="Core\Resources\server-off-32.png"/>
+        <Resource Include="Core\Resources\server-on-16.png"/>
+        <Resource Include="Core\Resources\server-on-32.png"/>
     </ItemGroup>
 
     <!-- Lay the add-in out exactly as it is installed:

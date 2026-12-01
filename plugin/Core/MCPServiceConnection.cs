@@ -1,12 +1,13 @@
 using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
+using RevitMcpLite.Views;
 using System;
 
 namespace RevitMcpLite.Core
 {
     /// <summary>
-    /// Ribbon command: toggles the socket server on and off.
+    /// Ribbon command: turns the socket server on or off and tells the user the result.
     /// </summary>
     [Transaction(TransactionMode.Manual)]
     public class MCPServiceConnection : IExternalCommand
@@ -20,18 +21,22 @@ namespace RevitMcpLite.Core
                 if (service.IsRunning)
                 {
                     service.Stop();
-                    TaskDialog.Show("Revit MCP Lite", "MCP connection stopped.");
                 }
                 else
                 {
                     service.Initialize(commandData.Application);
                     service.Start();
-                    if (service.IsRunning)
-                    {
-                        TaskDialog.Show("Revit MCP Lite",
-                            $"MCP connection started on port {service.Port}.\n\nYour AI client can now reach this Revit session.");
-                    }
+
+                    // Start() reports its own error (for example, no free port).
+                    if (!service.IsRunning)
+                        return Result.Failed;
                 }
+
+                Application.UpdateServerButton(service.IsRunning);
+                ServerStatusWindow.ShowStatus(
+                    commandData.Application.MainWindowHandle,
+                    service.IsRunning,
+                    $"{SocketService.Host}:{service.Port}");
 
                 return Result.Succeeded;
             }
