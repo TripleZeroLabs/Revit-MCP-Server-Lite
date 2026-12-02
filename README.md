@@ -85,7 +85,14 @@ This builds and smoke-tests the server, builds the add-in for every Revit versio
 Pass `-SkipInstaller` to stop after staging `dist\`.
 
 For day-to-day development, build a `Debug R<yy>` configuration of `RevitMcpLite.sln` (for example `Debug R25`): the add-in is
-copied straight into `%AppData%\Autodesk\Revit\Addins\<year>\`. Build the server with `npm install` and `npm run build` in
+copied straight into `%AppData%\Autodesk\Revit\Addins\<year>\`. To do that for every Revit version installed on your computer in one go
+(with Revit closed):
+
+```powershell
+.\scripts\build-dev.ps1
+```
+
+Pass `-Years 2025,2026` to choose versions by hand. Build the server with `npm install` and `npm run build` in
 `server\`, and point your client at `server\build\index.mjs` using your own Node.js.
 
 Pushing a tag such as `v1.0.0` runs `.github/workflows/release.yml`, which builds the installer and attaches it to a GitHub release.
@@ -98,7 +105,8 @@ Pushing a tag such as `v1.0.0` runs `.github/workflows/release.yml`, which build
 | `commandset/` | Revit-side commands (the sample tool) and `commandRegistry.json` |
 | `server/` | MCP server (TypeScript), bundled to a single `index.mjs` |
 | `installer/` | Inno Setup script and the client configuration script |
-| `scripts/build.ps1` | One-command build of everything |
+| `scripts/build.ps1` | Release build of everything, including the installer |
+| `scripts/build-dev.ps1` | Debug build and deploy for every installed Revit version |
 
 ## Credits and license
 
