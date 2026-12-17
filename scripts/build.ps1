@@ -1,30 +1,46 @@
 <#
 .SYNOPSIS
-    Builds everything and produces the release zip.
+    Builds everything into one installer: dist\RevitMcpLite-Setup-<version>.exe.
 
 .DESCRIPTION
     1. Builds and smoke-tests the MCP server (server\build\index.mjs).
     2. Builds the add-in for every supported Revit version.
-    3. Stages dist\RevitMcpLite-<version>\: install.cmd, install.ps1, configure-client.ps1,
-       addin\<year>\ and server\ (with a portable node.exe).
-    4. Zips it to dist\RevitMcpLite-<version>.zip.
+    3. Stages the installer's contents: install.ps1, addin\<year>\ and server\ (with a portable node.exe).
+    4. Builds installer\Setup with those contents embedded, as dist\RevitMcpLite-Setup-<version>.exe.
 
     Requirements: Windows, Node.js 18+, .NET SDK 8 and 10.
 
 .EXAMPLE
     .\scripts\build.ps1
 .EXAMPLE
-    .\scripts\build.ps1 -Version 1.2.0 -SkipZip
+    .\scripts\build.ps1 -Version 1.2.0
 #>
 param(
-    [string]$Version,
-    [switch]$SkipZip
+    [string]$Version
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $dist = Join-Path $root 'dist'
 $years = @('2023', '2024', '2025', '2026', '2027')
+
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+
+# Zips a folder's contents, with forward-slash entry names as the zip format expects.
+function New-ZipFromDirectory([string]$Directory, [string]$ZipPath) {
+    if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force }
+    $full = (Resolve-Path $Directory).Path.TrimEnd('\')
+    $archive = [System.IO.Compression.ZipFile]::Open($ZipPath, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($file in Get-ChildItem -Path $full -Recurse -File) {
+            $name = $file.FullName.Substring($full.Length + 1).Replace('\', '/')
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $archive, $file.FullName, $name, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+        }
+    } finally {
+        $archive.Dispose()
+    }
+}
 
 function Invoke-Checked([string]$What, [scriptblock]$Command) {
     Write-Host "==> $What" -ForegroundColor Cyan
@@ -48,6 +64,19 @@ if ($missing.Count -gt 0) {
     foreach ($package in $missing.Values) { Write-Host "  winget install $package" }
     Write-Host 'then open a new terminal so PATH is refreshed, and run this again.'
     exit 1
+}
+
+# Clear dist\ now, so a locked file (a setup exe still running) fails fast, not after a full build.
+if (Test-Path $dist) {
+    try {
+        Remove-Item $dist -Recurse -Force
+    } catch {
+        Write-Host "Could not clear $dist`: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host 'A file in it is in use. Close any RevitMcpLite-Setup window still open (or run:'
+        Write-Host '  Get-Process RevitMcpLite-Setup -ErrorAction SilentlyContinue | Stop-Process'
+        Write-Host ') and close File Explorer windows showing dist\, then run this again.'
+        exit 1
+    }
 }
 
 if (-not $Version) {
@@ -77,10 +106,8 @@ foreach ($year in $years) {
     }
 }
 
-# --- 3. Stage dist -----------------------------------------------------------
-if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
-$packageName = "RevitMcpLite-$Version"
-$stage = Join-Path $dist $packageName
+# --- 3. Stage the installer's contents --------------------------------------
+$stage = Join-Path $dist 'payload'
 
 foreach ($year in $years) {
     $source = Join-Path $root "plugin\bin\AddIn $year Release R$($year.Substring(2))"
@@ -92,29 +119,29 @@ foreach ($year in $years) {
     Copy-Item -Path (Join-Path $source '*') -Destination $target -Recurse -Force
 }
 
+# The server, with a portable Node.js runtime so users need nothing pre-installed.
 $serverDist = Join-Path $stage 'server'
 New-Item -ItemType Directory -Force -Path $serverDist | Out-Null
 Copy-Item (Join-Path $root 'server\build\index.mjs') $serverDist
 
-# Bundle a portable Node.js runtime so users need nothing pre-installed.
 $nodeVersion = (& node --version).Trim()
 $nodeUrl = "https://nodejs.org/dist/$nodeVersion/win-x64/node.exe"
 Write-Host "==> Download portable Node.js $nodeVersion" -ForegroundColor Cyan
 Invoke-WebRequest -Uri $nodeUrl -OutFile (Join-Path $serverDist 'node.exe') -UseBasicParsing
 
-foreach ($file in @('install.cmd', 'install.ps1', 'configure-client.ps1')) {
-    Copy-Item (Join-Path $root "installer\$file") $stage
-}
+Copy-Item (Join-Path $root 'installer\install.ps1') $stage
 [System.IO.File]::WriteAllText((Join-Path $stage 'version.txt'), $Version)
 
-Write-Host "Staged $stage"
+# --- 4. Setup exe ------------------------------------------------------------
+$payload = Join-Path $dist 'payload.zip'
+New-ZipFromDirectory $stage $payload
+$setupOut = Join-Path $dist 'setup-build'
+$setupProject = Join-Path $root 'installer\Setup\RevitMcpLite.Setup.csproj'
+Invoke-Checked 'Build setup exe' {
+    dotnet build $setupProject -c Release -v:minimal -nologo -o $setupOut "-p:PayloadZip=$payload" "-p:Version=$Version"
+}
+$setupExe = Join-Path $dist "RevitMcpLite-Setup-$Version.exe"
+Copy-Item (Join-Path $setupOut 'RevitMcpLite-Setup.exe') $setupExe
+Remove-Item $stage, $setupOut, $payload -Recurse -Force
 
-# --- 4. Zip ------------------------------------------------------------------
-if ($SkipZip) { return }
-
-$zip = Join-Path $dist "$packageName.zip"
-Write-Host "==> Zip $packageName" -ForegroundColor Cyan
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-# includeBaseDirectory = true, so the zip extracts to one RevitMcpLite-<version> folder.
-[System.IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [System.IO.Compression.CompressionLevel]::Optimal, $true)
-Write-Host "Release zip: $zip" -ForegroundColor Green
+Write-Host "Installer: $setupExe" -ForegroundColor Green

@@ -15,58 +15,66 @@ Supports Revit 2023, 2024, 2025, 2026 and 2027.
 ## Install
 
 1. Close Revit.
-2. Download `RevitMcpLite-<version>.zip` from the [releases page](https://github.com/TripleZeroLabs/Revit-MCP-Server-Lite/releases) and extract it.
-3. Double-click `install.cmd`. No admin rights are needed.
+2. Download `RevitMcpLite-Setup-<version>.exe` from the [releases page](https://github.com/TripleZeroLabs/Revit-MCP-Server-Lite/releases) and run it.
+   No admin rights are needed. The file isn't code-signed yet, so Windows may show "Windows protected your PC":
+   click **More info**, then **Run anyway**.
+3. When it finishes, it opens **Connect to Claude.txt** in Notepad. Follow it to add the server to Claude
+   (the steps are also below).
 
-It installs the add-in for every Revit version found on the computer and adds the server to Claude Desktop's configuration.
-Options (run from a terminal in the extracted folder):
-
-- `install.cmd -Years 2025,2026` installs for these Revit versions only (also works for versions not installed yet).
-- `install.cmd -NoClaudeDesktop` leaves Claude Desktop's configuration alone.
+Setup installs the add-in for every Revit version found on the computer. To choose versions, run it from a terminal
+with `-Years 2025,2026` (this also works for versions not installed yet).
 
 The add-in goes in `%AppData%\Autodesk\Revit\Addins\<year>\` for each version, and one shared copy of the MCP server
 (with its own `node.exe`, so Node.js does not need to be installed) in `%LocalAppData%\RevitMcpLite\`.
-Running `install.cmd` from a newer zip upgrades in place.
+Running a newer setup upgrades in place.
 
-To uninstall, remove **Revit MCP Lite** in Settings > Apps, or run `install.cmd -Uninstall`.
+To uninstall, remove **Revit MCP Lite** in Windows Settings > Apps (or run setup with `-Uninstall`), then remove the
+`revit-mcp-lite` entry from Claude's settings file.
 
-## Connect an AI client
+## Connect Claude
 
-The installer writes a ready-to-paste snippet to `%LocalAppData%\RevitMcpLite\mcp-config.json`:
+Setup writes these steps, with your real paths filled in, to `%LocalAppData%\RevitMcpLite\Connect to Claude.txt`,
+and the entry on its own to `%LocalAppData%\RevitMcpLite\mcp-config.json`.
 
-```json
-{
-  "mcpServers": {
-    "revit-mcp-lite": {
-      "command": "C:\\Users\\<you>\\AppData\\Local\\RevitMcpLite\\server\\node.exe",
-      "args": ["C:\\Users\\<you>\\AppData\\Local\\RevitMcpLite\\server\\index.mjs"]
-    }
-  }
-}
+### Claude Desktop
+
+1. Quit Claude completely: right-click its icon in the taskbar tray and choose **Quit**. Claude reads its settings only
+   when it starts.
+2. Open Claude's settings file in Notepad. Paste the path into the File Explorer address bar, or use
+   **Settings > Developer > Edit Config** in Claude if you have it.
+   - Standard Claude Desktop: `%APPDATA%\Claude\claude_desktop_config.json`
+   - Organization-managed Claude Desktop: `%LOCALAPPDATA%\Claude-3p\claude_desktop_config.json`
+3. Add this entry inside the `"mcpServers"` section (put a comma after the previous entry if there is one):
+
+   ```json
+   "revit-mcp-lite": {
+     "command": "C:\\Users\\<you>\\AppData\\Local\\RevitMcpLite\\server\\node.exe",
+     "args": ["C:\\Users\\<you>\\AppData\\Local\\RevitMcpLite\\server\\index.mjs"]
+   }
+   ```
+
+   If the file doesn't exist yet, create it with the contents of `mcp-config.json`.
+4. Save and start Claude. In a new conversation, ask Claude to call `say_hello`.
+
+### Claude Code
+
+```powershell
+claude mcp add revit-mcp-lite -- "$env:LOCALAPPDATA\RevitMcpLite\server\node.exe" "$env:LOCALAPPDATA\RevitMcpLite\server\index.mjs"
 ```
 
-- **Claude Desktop**: done by `install.cmd` unless you passed `-NoClaudeDesktop`. Restart Claude Desktop. To do it later, run:
+### Other clients
 
-  ```powershell
-  & "$env:LOCALAPPDATA\RevitMcpLite\configure-client.ps1" -InstallDir "$env:LOCALAPPDATA\RevitMcpLite" -ClaudeDesktop
-  ```
-
-- **Claude Code**:
-
-  ```powershell
-  claude mcp add revit-mcp-lite -- "$env:LOCALAPPDATA\RevitMcpLite\server\node.exe" "$env:LOCALAPPDATA\RevitMcpLite\server\index.mjs"
-  ```
-
-- **Other clients** (Cursor, VS Code, ...): paste the `revit-mcp-lite` entry from `mcp-config.json` into the client's MCP server settings.
+Cursor, VS Code and other MCP clients: add the `revit-mcp-lite` entry from `mcp-config.json` to the client's MCP server settings.
 
 ## Use
 
-1. Open Revit and a project.
-2. On the **Add-Ins** tab, in the **Revit MCP Lite** panel, click **MCP Server**. This has to be done once per Revit session.
-   A window confirms the server is on and shows its address; the button's icon shows the current state.
-3. In your AI client, ask it to call `say_hello`. It returns the Revit version and the active document.
+1. Open Revit and a project. The add-in's server starts with Revit: the **MCP Server** button on the **Add-Ins** tab
+   (**Revit MCP Lite** panel) shows its state.
+2. In your AI client, ask it to call `say_hello`. It returns the Revit version and the active document.
 
-Click **MCP Server** again to turn it off.
+Click **MCP Server** to turn the server off or on for the current session. The window that opens has a
+**Start automatically when Revit opens** checkbox; clear it to start the server only by clicking the button. The setting is
+per user, for every Revit version, and is kept in `%LocalAppData%\RevitMcpLite\addin-settings.json`.
 
 The add-in listens on the first free port in 8090-8099 and records it in `mcp-port.txt` in its install folder, where the
 MCP server finds it. Set the `REVIT_MCP_PORT` environment variable in the client's server entry to force a specific port.
@@ -90,8 +98,10 @@ Requirements: Windows, Node.js 18+, .NET SDK 8 and 10.
 .\scripts\build.ps1
 ```
 
-This builds and smoke-tests the server, builds the add-in for every Revit version, and stages the release folder and zips it to `dist\RevitMcpLite-<version>.zip`.
-Pass `-SkipZip` to stop after staging `dist\RevitMcpLite-<version>\` (run its `install.cmd` to test an install).
+This builds and smoke-tests the server, builds the add-in for every Revit version, and produces one file:
+`dist\RevitMcpLite-Setup-<version>.exe`. It is a small .NET Framework console program (`installer/Setup`) with the add-in,
+the server, a portable `node.exe` and `installer/install.ps1` embedded; it unpacks them to a temp folder and runs
+`install.ps1`. The version comes from `server/package.json`.
 
 For day-to-day development, build a `Debug R<yy>` configuration of `RevitMcpLite.sln` (for example `Debug R25`): the add-in is
 copied straight into `%AppData%\Autodesk\Revit\Addins\<year>\`. To do that for every Revit version installed on your computer in one go
@@ -104,7 +114,7 @@ copied straight into `%AppData%\Autodesk\Revit\Addins\<year>\`. To do that for e
 Pass `-Years 2025,2026` to choose versions by hand. Build the server with `npm install` and `npm run build` in
 `server\`, and point your client at `server\build\index.mjs` using your own Node.js.
 
-Pushing a tag such as `v1.0.0` runs `.github/workflows/release.yml`, which builds the zip and attaches it to a GitHub release.
+Pushing a tag such as `v1.0.0` runs `.github/workflows/release.yml`, which builds the installer and attaches it to a GitHub release.
 
 ## Layout
 
@@ -113,8 +123,9 @@ Pushing a tag such as `v1.0.0` runs `.github/workflows/release.yml`, which build
 | `plugin/` | Revit add-in: ribbon button, status window, socket listener, command loading |
 | `commandset/` | Revit-side commands (the sample tool) and `commandRegistry.json` |
 | `server/` | MCP server (TypeScript), bundled to a single `index.mjs` |
-| `installer/` | `install.cmd` / `install.ps1` (install, upgrade, uninstall) and the client configuration script |
-| `scripts/build.ps1` | Release build of everything, packaged as the release zip |
+| `installer/install.ps1` | Install, upgrade and uninstall; writes the Claude instructions |
+| `installer/Setup/` | `RevitMcpLite-Setup.exe`: unpacks the embedded files and runs `install.ps1` |
+| `scripts/build.ps1` | Release build of everything, packaged as the setup exe |
 | `scripts/build-dev.ps1` | Debug build and deploy for every installed Revit version |
 
 ## Credits and license

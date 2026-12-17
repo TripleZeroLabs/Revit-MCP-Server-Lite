@@ -1,6 +1,6 @@
 name: Release
 
-# Builds the release zip. Push a tag like v1.0.0 to publish it as a GitHub release;
+# Builds the installer. Push a tag like v1.0.0 to publish it as a GitHub release;
 # run manually to get it as a workflow artifact only.
 on:
   push:
@@ -34,7 +34,7 @@ jobs:
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
-      - name: Build release zip
+      - name: Build installer
         shell: pwsh
         run: |
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
@@ -47,12 +47,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: RevitMcpLite
-          path: dist/*.zip
+          path: dist/*.exe
           if-no-files-found: error
 
       - name: Create release
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.zip
+          files: dist/*.exe
           generate_release_notes: true

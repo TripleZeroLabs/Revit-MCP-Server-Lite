@@ -144,7 +144,8 @@ namespace RevitMcpLite.Core
             }
         }
 
-        public void Start()
+        /// <param name="showErrors">Show a dialog if no port is free. False when starting automatically with Revit.</param>
+        public void Start(bool showErrors = true)
         {
             if (_isRunning) return;
 
@@ -154,8 +155,11 @@ namespace RevitMcpLite.Core
                 if (port == -1)
                 {
                     McpLogger.Error("SocketService", $"No available port found in range {PortRangeStart}-{PortRangeEnd}");
-                    TaskDialog.Show("Revit MCP Lite",
-                        $"No available port ({PortRangeStart}-{PortRangeEnd}). Close other applications using these ports and try again.");
+                    if (showErrors)
+                    {
+                        TaskDialog.Show("Revit MCP Lite",
+                            $"No available port ({PortRangeStart}-{PortRangeEnd}). Close other applications using these ports and try again.");
+                    }
                     return;
                 }
 

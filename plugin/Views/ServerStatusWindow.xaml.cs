@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using RevitMcpLite.Configuration;
 using TripleZeroLabs.Os2;
 
 namespace RevitMcpLite.Views
@@ -17,6 +18,7 @@ namespace RevitMcpLite.Views
         private const string CheckGlyph = "M 3 8.5 L 6.5 12 L 13 4.5";
 
         private readonly string _address;
+        private readonly UserSettings _settings = UserSettings.Load();
 
         public ServerStatusWindow(bool isOn, string address)
         {
@@ -26,6 +28,7 @@ namespace RevitMcpLite.Views
             InitializeComponent();
 
             _address = address;
+            AutoStartBox.IsChecked = _settings.AutoStart;
 
             if (isOn)
             {
@@ -68,6 +71,15 @@ namespace RevitMcpLite.Views
                 AddressBox.Focus();
                 AddressBox.SelectAll();
             }
+        }
+
+        private void OnAutoStartChanged(object sender, RoutedEventArgs e)
+        {
+            bool autoStart = AutoStartBox.IsChecked == true;
+            if (autoStart == _settings.AutoStart) return;
+
+            _settings.AutoStart = autoStart;
+            _settings.Save();
         }
 
         private void OnClose(object sender, RoutedEventArgs e)

@@ -3,49 +3,47 @@
     Installs or removes Revit MCP Lite for the current user. No admin rights needed.
 
 .DESCRIPTION
-    Run from the extracted release folder (double-click install.cmd, which calls this script).
+    Run by RevitMcpLite-Setup-<version>.exe, which unpacks the release next to this script.
 
     Installs:
       %AppData%\Autodesk\Revit\Addins\<year>\RevitMcpLite.addin + RevitMcpLite\   (one per Revit version)
       %LocalAppData%\RevitMcpLite\server\                                        (MCP server + bundled node.exe)
-      %LocalAppData%\RevitMcpLite\mcp-config.json                                (config snippet for any MCP client)
-    adds the server to Claude Desktop's configuration, and registers an entry in
-    Settings > Apps so it can be uninstalled from there.
+      %LocalAppData%\RevitMcpLite\Connect to Claude.txt                          (how to add the server to Claude)
+      %LocalAppData%\RevitMcpLite\mcp-config.json                                (the same entry as plain JSON)
+    registers an entry in Settings > Apps so it can be uninstalled from there, and opens
+    "Connect to Claude.txt". It never edits Claude's own settings.
 
     Running it again upgrades or repairs the installation.
 
 .PARAMETER Years
     Revit versions to install for, e.g. -Years 2025,2026. Default: the versions found on this computer.
 
-.PARAMETER NoClaudeDesktop
-    Do not add the server to Claude Desktop's configuration.
-
 .PARAMETER Uninstall
-    Remove the add-in from every Revit version, the server, the Claude Desktop entry and the Settings > Apps entry.
+    Remove the add-in from every Revit version, the server and the Settings > Apps entry.
 
 .PARAMETER Pause
     Wait for Enter before exiting, so the window stays open when double-clicked.
 
 .EXAMPLE
-    .\install.ps1
+    RevitMcpLite-Setup-1.0.0.exe -Years 2025,2026
 .EXAMPLE
-    .\install.ps1 -Years 2025,2026 -NoClaudeDesktop
-.EXAMPLE
-    .\install.ps1 -Uninstall
+    RevitMcpLite-Setup-1.0.0.exe -Uninstall
 #>
 param(
     [string[]]$Years,
-    [switch]$NoClaudeDesktop,
     [switch]$Uninstall,
     [switch]$Pause
 )
 
 $ErrorActionPreference = 'Stop'
 $AppName = 'Revit MCP Lite'
+$ServerName = 'revit-mcp-lite'
 $SupportedYears = @('2023', '2024', '2025', '2026', '2027')
 $InstallDir = Join-Path $env:LOCALAPPDATA 'RevitMcpLite'
 $AddinsRoot = Join-Path $env:APPDATA 'Autodesk\Revit\Addins'
 $UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\RevitMcpLite'
+$InstructionsFile = Join-Path $InstallDir 'Connect to Claude.txt'
+$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $Source = $PSScriptRoot
 
 function Test-RevitInstalled([string]$Year) {
@@ -61,11 +59,70 @@ function Assert-RevitClosed {
     }
 }
 
-function Invoke-ConfigureClient([string]$Script, [hashtable]$Switches) {
-    if (-not (Test-Path $Script)) { return }
-    $global:LASTEXITCODE = 0
-    & $Script -InstallDir $InstallDir @Switches
-    if ($LASTEXITCODE -ne 0) { Write-Warning 'Claude Desktop could not be configured; see the message above.' }
+function ConvertTo-JsonString([string]$Value) {
+    return '"' + $Value.Replace('\', '\\').Replace('"', '\"') + '"'
+}
+
+# Writes mcp-config.json and "Connect to Claude.txt", both with this user's real paths.
+function Write-ClientInstructions {
+    $node = ConvertTo-JsonString (Join-Path $InstallDir 'server\node.exe')
+    $serverJs = ConvertTo-JsonString (Join-Path $InstallDir 'server\index.mjs')
+
+    $entry = @"
+    "$ServerName": {
+      "command": $node,
+      "args": [$serverJs]
+    }
+"@
+    $json = "{`r`n  `"mcpServers`": {`r`n$entry`r`n  }`r`n}`r`n"
+    [System.IO.File]::WriteAllText((Join-Path $InstallDir 'mcp-config.json'), $json, $Utf8NoBom)
+
+    $claudeCode = "claude mcp add $ServerName -- `"$InstallDir\server\node.exe`" `"$InstallDir\server\index.mjs`""
+    $text = @"
+Connect Claude to Revit MCP Lite
+================================
+
+CLAUDE DESKTOP
+
+1. Quit Claude completely: right-click its icon in the taskbar tray and choose Quit.
+   (Claude reads its settings only when it starts.)
+
+2. Open Claude's settings file in Notepad. It is one of these:
+     Standard Claude Desktop:              %APPDATA%\Claude\claude_desktop_config.json
+     Organization-managed Claude Desktop:  %LOCALAPPDATA%\Claude-3p\claude_desktop_config.json
+   Tip: paste the path into the File Explorer address bar, or in Claude use
+   Settings > Developer > Edit Config if you have it.
+   If the file doesn't exist yet, create it with exactly the JSON at the end of this file.
+
+3. Find the "mcpServers" section and add this entry between its { and }:
+
+$entry
+
+   If "mcpServers" already lists other servers, put a comma after the previous entry's closing }.
+   If the file has no "mcpServers" section, add one:  "mcpServers": { ...the entry... },
+
+4. Save the file and start Claude. In a new conversation, ask Claude to "call say_hello".
+   It should answer with your Revit version.
+
+CLAUDE CODE
+
+Run this in a terminal:
+
+  $claudeCode
+
+OTHER MCP CLIENTS (Cursor, VS Code, ...)
+
+Add the entry below to the client's MCP server settings.
+
+COMPLETE JSON (also saved as $InstallDir\mcp-config.json)
+
+$json
+IN REVIT
+
+The add-in's server starts when Revit opens. The "MCP Server" button on the Add-Ins tab
+shows whether it is on, and turns it off or on.
+"@
+    [System.IO.File]::WriteAllText($InstructionsFile, $text, $Utf8NoBom)
 }
 
 function Install-RevitMcpLite {
@@ -76,12 +133,11 @@ function Install-RevitMcpLite {
         -not (Test-Path (Join-Path $Source 'server\index.mjs')) -or
         -not (Test-Path (Join-Path $Source 'addin'))) {
         throw ("No addin\ and server\ folders found in $Source. " +
-               'Run install.cmd from an extracted release zip, not from the repository''s installer\ folder. ' +
-               'To make one from source, run scripts\build.ps1 and use dist\RevitMcpLite-<version>\install.cmd.')
+               'Run RevitMcpLite-Setup-<version>.exe instead; to make it from source, run scripts\build.ps1.')
     }
 
     if ($Years) {
-        # Arguments from install.cmd arrive as one string ("2025,2026"), so split them here.
+        # Arguments may arrive as one string ("2025,2026"), so split them here.
         $Years = @($Years -split '[,\s]+' | Where-Object { $_ })
         foreach ($year in $Years) {
             if ($SupportedYears -notcontains $year) { throw "Revit $year is not supported. Supported: $($SupportedYears -join ', ')." }
@@ -89,7 +145,7 @@ function Install-RevitMcpLite {
     } else {
         $Years = @($SupportedYears | Where-Object { Test-RevitInstalled $_ })
         if ($Years.Count -eq 0) {
-            throw "No Revit version found. Name the versions to install for, e.g.: install.cmd -Years 2025,2026"
+            throw 'No Revit version found. Name the versions to install for, e.g.: RevitMcpLite-Setup.exe -Years 2025,2026'
         }
     }
 
@@ -102,29 +158,27 @@ function Install-RevitMcpLite {
     foreach ($year in $Years) {
         $target = Join-Path $AddinsRoot $year
         New-Item -ItemType Directory -Force -Path $target | Out-Null
-        $oldFolder = Join-Path $target 'RevitMcpLite'
-        if (Test-Path $oldFolder) { Remove-Item $oldFolder -Recurse -Force }
+        $addinFolder = Join-Path $target 'RevitMcpLite'
+        if (Test-Path $addinFolder) { Remove-Item $addinFolder -Recurse -Force }
         Copy-Item -Path (Join-Path $Source "addin\$year\*") -Destination $target -Recurse -Force
-        Get-ChildItem -Path $oldFolder -Recurse -File | Unblock-File
+        Get-ChildItem -Path $addinFolder -Recurse -File | Unblock-File
         Unblock-File (Join-Path $target 'RevitMcpLite.addin')
         Write-Host "  Revit $year add-in -> $target"
     }
 
-    # Shared MCP server, plus the scripts needed to reconfigure or uninstall later.
+    # Shared MCP server, plus this script so Settings > Apps can uninstall later.
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
     $serverTarget = Join-Path $InstallDir 'server'
     if (Test-Path $serverTarget) { Remove-Item $serverTarget -Recurse -Force }
     Copy-Item -Path (Join-Path $Source 'server') -Destination $serverTarget -Recurse -Force
-    foreach ($file in @('install.ps1', 'configure-client.ps1', 'version.txt')) {
+    foreach ($file in @('install.ps1', 'version.txt')) {
         $path = Join-Path $Source $file
         if (Test-Path $path) { Copy-Item -Path $path -Destination $InstallDir -Force }
     }
-    # Files extracted from a downloaded zip carry the "downloaded from the internet" mark; clear it.
     Get-ChildItem -Path $InstallDir -Recurse -File | Unblock-File
     Write-Host "  MCP server -> $serverTarget"
 
-    # MCP client configuration.
-    Invoke-ConfigureClient (Join-Path $InstallDir 'configure-client.ps1') @{ ClaudeDesktop = (-not $NoClaudeDesktop) }
+    Write-ClientInstructions
 
     # Settings > Apps entry.
     $sizeKb = [int]((Get-ChildItem -Path $InstallDir -Recurse -File | Measure-Object -Property Length -Sum).Sum / 1KB)
@@ -143,8 +197,11 @@ function Install-RevitMcpLite {
 
     Write-Host ''
     Write-Host "$AppName $version is installed." -ForegroundColor Green
-    Write-Host "Config snippet for other MCP clients: $InstallDir\mcp-config.json"
-    if (-not $NoClaudeDesktop) { Write-Host 'Restart Claude Desktop to load the server.' }
+    Write-Host 'Last step: add it to Claude. The instructions are opening in Notepad:'
+    Write-Host "  $InstructionsFile"
+    if (-not [Console]::IsInputRedirected) {
+        Start-Process -FilePath 'notepad.exe' -ArgumentList "`"$InstructionsFile`""
+    }
 }
 
 function Uninstall-RevitMcpLite {
@@ -161,17 +218,13 @@ function Uninstall-RevitMcpLite {
         if ($removed) { Write-Host "  Removed Revit $year add-in" }
     }
 
-    # Use the installed copy of configure-client.ps1, or the one next to this script.
-    $configure = Join-Path $InstallDir 'configure-client.ps1'
-    if (-not (Test-Path $configure)) { $configure = Join-Path $Source 'configure-client.ps1' }
-    Invoke-ConfigureClient $configure @{ Remove = $true }
-
     # This script may be running from $InstallDir; PowerShell has already read it, so it can be deleted.
     if (Test-Path $InstallDir) { Remove-Item $InstallDir -Recurse -Force; Write-Host "  Removed $InstallDir" }
     if (Test-Path $UninstallKey) { Remove-Item $UninstallKey -Recurse -Force }
 
     Write-Host ''
     Write-Host "$AppName is uninstalled." -ForegroundColor Green
+    Write-Host "If you added `"$ServerName`" to Claude's settings file, remove that entry too."
 }
 
 $exitCode = 0

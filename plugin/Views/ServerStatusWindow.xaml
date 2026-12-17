@@ -88,13 +88,21 @@
                 </Border>
             </StackPanel>
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
-                <Button Content="Done"
+            <DockPanel Margin="0,24,0,0" LastChildFill="False">
+                <Button DockPanel.Dock="Right"
+                        Content="Done"
                         MinWidth="88"
                         IsDefault="True"
                         IsCancel="True"
                         Click="OnClose" />
-            </StackPanel>
+                <!-- Saved per user for every Revit version (UserSettings). -->
+                <CheckBox x:Name="AutoStartBox"
+                          DockPanel.Dock="Left"
+                          VerticalAlignment="Center"
+                          Content="Start automatically when Revit opens"
+                          Checked="OnAutoStartChanged"
+                          Unchecked="OnAutoStartChanged" />
+            </DockPanel>
 
         </StackPanel>
     </Border>

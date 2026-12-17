@@ -3,14 +3,17 @@ using System.IO;
 using System.Reflection;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Autodesk.Revit.DB.Events;
 using Autodesk.Revit.UI;
+using RevitMcpLite.Configuration;
 using RevitMcpLite.Helpers;
 
 namespace RevitMcpLite.Core
 {
     /// <summary>
     /// Add-in entry point. Adds one ribbon button that turns the local socket
-    /// server (the endpoint the MCP server connects to) on and off.
+    /// server (the endpoint the MCP server connects to) on and off, and starts
+    /// that server when Revit opens unless auto-start is turned off.
     /// </summary>
     public class Application : IExternalApplication
     {
@@ -33,11 +36,44 @@ namespace RevitMcpLite.Core
             _serverButton = panel.AddItem(buttonData) as PushButton;
             UpdateServerButton(false);
 
+            // The socket server needs a UIApplication, which only exists once Revit has finished starting.
+            if (UserSettings.Load().AutoStart)
+            {
+                application.ControlledApplication.ApplicationInitialized += OnApplicationInitialized;
+            }
+
             return Result.Succeeded;
+        }
+
+        private static void OnApplicationInitialized(object sender, ApplicationInitializedEventArgs e)
+        {
+            try
+            {
+                var uiApp = new UIApplication((Autodesk.Revit.ApplicationServices.Application)sender);
+                SocketService service = SocketService.Instance;
+                if (!service.IsRunning)
+                {
+                    service.Initialize(uiApp);
+                    // No dialog at startup: a failure is logged and the button stays "off".
+                    service.Start(showErrors: false);
+                }
+
+                UpdateServerButton(service.IsRunning);
+                McpLogger.Info("Application", service.IsRunning
+                    ? $"Auto-started on {SocketService.Host}:{service.Port}"
+                    : "Auto-start failed; click MCP Server to retry");
+            }
+            catch (Exception ex)
+            {
+                McpLogger.Error("Application", "Auto-start failed", ex);
+                UpdateServerButton(false);
+            }
         }
 
         public Result OnShutdown(UIControlledApplication application)
         {
+            application.ControlledApplication.ApplicationInitialized -= OnApplicationInitialized;
+
             try
             {
                 if (SocketService.Instance.IsRunning)
