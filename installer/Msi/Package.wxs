@@ -30,6 +30,12 @@
                   AllowSameVersionUpgrades="yes" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
+    <!-- Always lay down every file in the package. By default Windows Installer keeps an existing
+         file of equal or higher version (or an unversioned one it thinks was edited), so add-in DLLs
+         left by scripts\build-dev.ps1 or the old script installer would survive an install or repair.
+         Safe here: every file is private to this product and lives in the user's profile. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/TripleZeroLabs/Revit-MCP-Server-Lite" />
     <Property Id="ARPHELPLINK" Value="https://github.com/TripleZeroLabs/Revit-MCP-Server-Lite#readme" />
     <!-- Triple Zero Labs icon in Settings > Apps and on the Start menu shortcut. -->

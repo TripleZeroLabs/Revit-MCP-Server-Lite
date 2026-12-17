@@ -15,8 +15,9 @@
         <Version Condition="'$(Version)' == ''">0.0.0</Version>
         <DefineConstants>Version=$(Version);PayloadDir=$(PayloadDir.TrimEnd('\'))</DefineConstants>
         <!-- Per-user files under %AppData%/%LocalAppData%: keyed by file, cleaned up with explicit
-             RemoveFile/RemoveFolder entries in Package.wxs instead. -->
-        <SuppressIces>ICE38;ICE61;ICE64;ICE91</SuppressIces>
+             RemoveFile/RemoveFolder entries in Package.wxs instead. ICE40: REINSTALLMODE is set on
+             purpose (see Package.wxs). -->
+        <SuppressIces>ICE38;ICE40;ICE61;ICE64;ICE91</SuppressIces>
     </PropertyGroup>
 
     <ItemGroup>

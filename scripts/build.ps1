@@ -78,15 +78,16 @@ try {
 }
 
 # --- 2. Revit add-in, one build per Revit version ----------------------------
+# Stamp the DLLs with the release version, so Explorer shows which release a file came from.
 $sln = Join-Path $root 'RevitMcpLite.sln'
 $msbuild = Get-Command msbuild.exe -ErrorAction SilentlyContinue
 foreach ($year in $years) {
     $config = "Release R$($year.Substring(2))"
     # Revit 2023/2024 target .NET Framework 4.8: prefer full MSBuild when it is available.
     if ($msbuild -and [int]$year -le 2024) {
-        Invoke-Checked "Build add-in for Revit $year" { msbuild $sln "-p:Configuration=$config" -restore -v:minimal -nologo }
+        Invoke-Checked "Build add-in for Revit $year" { msbuild $sln "-p:Configuration=$config" "-p:Version=$msiVersion" -restore -v:minimal -nologo }
     } else {
-        Invoke-Checked "Build add-in for Revit $year" { dotnet build $sln -c $config -v:minimal -nologo }
+        Invoke-Checked "Build add-in for Revit $year" { dotnet build $sln -c $config "-p:Version=$msiVersion" -v:minimal -nologo }
     }
 }
 
