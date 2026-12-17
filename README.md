@@ -14,12 +14,21 @@ Supports Revit 2023, 2024, 2025, 2026 and 2027.
 
 ## Install
 
-1. Download `RevitMcpLite-Setup-<version>.exe` from the [releases page](https://github.com/TripleZeroLabs/Revit-MCP-Server-Lite/releases) and run it. No admin rights are needed.
-2. Pick the Revit versions to install for. Versions found on the computer are pre-selected.
-3. Leave **Add Revit MCP Lite to Claude Desktop's configuration** ticked if you use Claude Desktop.
+1. Close Revit.
+2. Download `RevitMcpLite-<version>.zip` from the [releases page](https://github.com/TripleZeroLabs/Revit-MCP-Server-Lite/releases) and extract it.
+3. Double-click `install.cmd`. No admin rights are needed.
 
-The installer puts the add-in in `%AppData%\Autodesk\Revit\Addins\<year>\` for each selected version, and one shared
-copy of the MCP server (with its own `node.exe`, so Node.js does not need to be installed) in `%LocalAppData%\RevitMcpLite\`.
+It installs the add-in for every Revit version found on the computer and adds the server to Claude Desktop's configuration.
+Options (run from a terminal in the extracted folder):
+
+- `install.cmd -Years 2025,2026` installs for these Revit versions only (also works for versions not installed yet).
+- `install.cmd -NoClaudeDesktop` leaves Claude Desktop's configuration alone.
+
+The add-in goes in `%AppData%\Autodesk\Revit\Addins\<year>\` for each version, and one shared copy of the MCP server
+(with its own `node.exe`, so Node.js does not need to be installed) in `%LocalAppData%\RevitMcpLite\`.
+Running `install.cmd` from a newer zip upgrades in place.
+
+To uninstall, remove **Revit MCP Lite** in Settings > Apps, or run `install.cmd -Uninstall`.
 
 ## Connect an AI client
 
@@ -36,7 +45,7 @@ The installer writes a ready-to-paste snippet to `%LocalAppData%\RevitMcpLite\mc
 }
 ```
 
-- **Claude Desktop**: done by the installer if you left the option ticked. Restart Claude Desktop. To do it later, run:
+- **Claude Desktop**: done by `install.cmd` unless you passed `-NoClaudeDesktop`. Restart Claude Desktop. To do it later, run:
 
   ```powershell
   & "$env:LOCALAPPDATA\RevitMcpLite\configure-client.ps1" -InstallDir "$env:LOCALAPPDATA\RevitMcpLite" -ClaudeDesktop
@@ -75,14 +84,14 @@ A tool has a Revit side and a server side, linked by one name.
 
 ## Build from source
 
-Requirements: Windows, Node.js 18+, .NET SDK 8 and 10, and [Inno Setup 6](https://jrsoftware.org/isdl.php) for the installer.
+Requirements: Windows, Node.js 18+, .NET SDK 8 and 10.
 
 ```powershell
 .\scripts\build.ps1
 ```
 
-This builds and smoke-tests the server, builds the add-in for every Revit version, and writes the installer to `dist\installer\`.
-Pass `-SkipInstaller` to stop after staging `dist\`.
+This builds and smoke-tests the server, builds the add-in for every Revit version, and stages the release folder and zips it to `dist\RevitMcpLite-<version>.zip`.
+Pass `-SkipZip` to stop after staging `dist\RevitMcpLite-<version>\` (run its `install.cmd` to test an install).
 
 For day-to-day development, build a `Debug R<yy>` configuration of `RevitMcpLite.sln` (for example `Debug R25`): the add-in is
 copied straight into `%AppData%\Autodesk\Revit\Addins\<year>\`. To do that for every Revit version installed on your computer in one go
@@ -95,7 +104,7 @@ copied straight into `%AppData%\Autodesk\Revit\Addins\<year>\`. To do that for e
 Pass `-Years 2025,2026` to choose versions by hand. Build the server with `npm install` and `npm run build` in
 `server\`, and point your client at `server\build\index.mjs` using your own Node.js.
 
-Pushing a tag such as `v1.0.0` runs `.github/workflows/release.yml`, which builds the installer and attaches it to a GitHub release.
+Pushing a tag such as `v1.0.0` runs `.github/workflows/release.yml`, which builds the zip and attaches it to a GitHub release.
 
 ## Layout
 
@@ -104,8 +113,8 @@ Pushing a tag such as `v1.0.0` runs `.github/workflows/release.yml`, which build
 | `plugin/` | Revit add-in: ribbon button, status window, socket listener, command loading |
 | `commandset/` | Revit-side commands (the sample tool) and `commandRegistry.json` |
 | `server/` | MCP server (TypeScript), bundled to a single `index.mjs` |
-| `installer/` | Inno Setup script and the client configuration script |
-| `scripts/build.ps1` | Release build of everything, including the installer |
+| `installer/` | `install.cmd` / `install.ps1` (install, upgrade, uninstall) and the client configuration script |
+| `scripts/build.ps1` | Release build of everything, packaged as the release zip |
 | `scripts/build-dev.ps1` | Debug build and deploy for every installed Revit version |
 
 ## Credits and license

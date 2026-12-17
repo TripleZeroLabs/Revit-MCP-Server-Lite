@@ -11,7 +11,7 @@
                     the previous file is backed up next to it).
     -Remove         removes the entry from Claude Desktop's configuration.
 
-    Run by the installer; safe to run again by hand at any time.
+    Run by install.ps1; safe to run again by hand at any time.
 
 .EXAMPLE
     .\configure-client.ps1 -InstallDir "$env:LOCALAPPDATA\RevitMcpLite" -ClaudeDesktop
