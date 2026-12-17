@@ -1,6 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { registerTools } from "./tools/register.js";
+import { getDatabase } from "./database/db.js";
+import { writeConnectInfo } from "./connectInfo.js";
 
 // Injected by esbuild from package.json.
 declare const __SERVER_VERSION__: string;
@@ -11,6 +13,20 @@ const server = new McpServer({
 });
 
 async function main() {
+  // Run by the installer: write the Claude connection instructions and exit.
+  if (process.argv.includes("--write-connect-info")) {
+    console.log(writeConnectInfo());
+    return;
+  }
+
+  // Local SQLite store (~/.mcp-revit/revit-data.db) for store_project_data,
+  // store_room_data and query_stored_data. Only those tools need it.
+  try {
+    await getDatabase();
+  } catch (error) {
+    console.error("Stored-data database unavailable; store/query tools will fail:", error);
+  }
+
   registerTools(server);
 
   // stdout is the MCP transport: log to stderr only.

@@ -47,12 +47,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: RevitMcpLite
-          path: dist/*.exe
+          path: dist/*.msi
           if-no-files-found: error
 
       - name: Create release
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.exe
+          files: dist/*.msi
           generate_release_notes: true

@@ -16,6 +16,7 @@ const built = fileURLToPath(new URL("../build/index.mjs", import.meta.url));
 const isolated = mkdtempSync(join(tmpdir(), "revit-mcp-lite-"));
 const entry = join(isolated, "index.mjs");
 copyFileSync(built, entry);
+copyFileSync(fileURLToPath(new URL("../build/sql-wasm.wasm", import.meta.url)), join(isolated, "sql-wasm.wasm"));
 
 const fakeRevit = createServer((socket) => {
   let buffer = "";
@@ -79,7 +80,9 @@ try {
   child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
 
   const list = await request("tools/list", {});
-  assert.deepEqual(list.result.tools.map((t) => t.name), ["say_hello"]);
+  const toolNames = list.result.tools.map((t) => t.name);
+  assert.ok(toolNames.includes("say_hello"), "say_hello missing");
+  console.log(`${toolNames.length} tools registered`);
 
   const call = await request("tools/call", { name: "say_hello", arguments: { message: "ping" } });
   assert.ok(!call.result.isError, JSON.stringify(call.result));

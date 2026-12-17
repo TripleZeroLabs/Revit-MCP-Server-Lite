@@ -1,0 +1,31 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+    <!--
+      RevitMcpLite-<version>.msi: per-user Windows Installer package (no admin rights).
+
+      Built by scripts\build.ps1, which stages the files and passes them in:
+        dotnet build installer\Msi\RevitMcpLite.Msi.wixproj -c Release -p:PayloadDir=<dir> -p:Version=<x.y.z>
+      <dir> holds addin\<year>\ (one per Revit version) and server\ (index.mjs, sql-wasm.wasm, node.exe).
+      Not part of RevitMcpLite.sln, so solution builds never need a payload.
+
+      WiX v5 is used on purpose: v6 and later carry the Open Source Maintenance Fee terms.
+    -->
+    <PropertyGroup>
+        <OutputName>RevitMcpLite</OutputName>
+        <InstallerPlatform>x64</InstallerPlatform>
+        <Version Condition="'$(Version)' == ''">0.0.0</Version>
+        <DefineConstants>Version=$(Version);PayloadDir=$(PayloadDir.TrimEnd('\'))</DefineConstants>
+        <!-- Per-user files under %AppData%/%LocalAppData%: keyed by file, cleaned up with explicit
+             RemoveFile/RemoveFolder entries in Package.wxs instead. -->
+        <SuppressIces>ICE38;ICE61;ICE64;ICE91</SuppressIces>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+        <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+    </ItemGroup>
+
+    <Target Name="RequirePayload" BeforeTargets="BeforeBuild">
+        <Error Condition="'$(PayloadDir)' == '' Or !Exists('$(PayloadDir)\server\index.mjs')"
+               Text="Pass -p:PayloadDir=&lt;staged release folder&gt;. scripts\build.ps1 does this for you." />
+    </Target>
+</Project>
