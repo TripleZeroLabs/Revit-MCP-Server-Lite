@@ -103,7 +103,7 @@ A tool has a Revit side and a server side, linked by one name.
 
 ## Build from source
 
-Requirements: Windows, Node.js 18+, .NET SDK 8 and 10.
+Requirements: Windows, Node.js 18+, .NET SDK 10 or later.
 
 ```powershell
 .\scripts\build.ps1
@@ -128,11 +128,12 @@ copied straight into `%AppData%\Autodesk\Revit\Addins\<year>\`. To do that for e
 Pass `-Years 2025,2026` to choose versions by hand. Build the server with `npm install` and `npm run build` in
 `server\`, and point your client at `server\build\index.mjs` using your own Node.js.
 
-Pushing a tag such as `v1.0.0` runs `.github/workflows/release.yml`, which builds the installer and attaches it to a GitHub release.
+Releases are built and signed locally: run `.\scripts\build.ps1 -Version 1.0.0 -RequireSigning`, then attach the MSI from `dist\`
+to a GitHub release (`gh release create v1.0.0 dist\RevitMcpLite-1.0.0.msi --generate-notes`).
 
 Signing uses [Azure Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/). When `AZURE_TENANT_ID`,
 `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `ARTIFACT_SIGNING_ENDPOINT`, `ARTIFACT_SIGNING_ACCOUNT` and
-`ARTIFACT_SIGNING_PROFILE` are set (as environment variables locally, as repository secrets in CI), `build.ps1` signs
+`ARTIFACT_SIGNING_PROFILE` are set as environment variables (process or user), `build.ps1` signs
 our own DLLs and the MSI (this also needs `signtool.exe` from the Windows SDK). Signing is optional: without
 those settings, for example in a fork, it builds unsigned with a warning. Pass `-RequireSigning` to fail instead.
 

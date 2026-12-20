@@ -9,12 +9,12 @@
     4. Builds installer\Msi (WiX, restored from NuGet) with those contents, as dist\RevitMcpLite-<version>.msi.
 
     Code signing (Azure Artifact Signing): when these are set, as environment variables (process or
-    user) or CI secrets, our own DLLs and the MSI are signed and timestamped:
+    user), our own DLLs and the MSI are signed and timestamped:
       AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET      service principal allowed to sign
       ARTIFACT_SIGNING_ENDPOINT, ARTIFACT_SIGNING_ACCOUNT, ARTIFACT_SIGNING_PROFILE
     Otherwise the build is unsigned, unless -RequireSigning is passed, which fails it instead.
 
-    Requirements: Windows, Node.js 18+, .NET SDK 8 and 10; for signing, the Windows SDK (signtool.exe).
+    Requirements: Windows, Node.js 18+, .NET SDK 10 or later; for signing, the Windows SDK (signtool.exe).
 
 .EXAMPLE
     .\scripts\build.ps1
@@ -45,9 +45,9 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue) -or -not (Get-Command 
 }
 $sdks = ''
 if (Get-Command dotnet -ErrorAction SilentlyContinue) { $sdks = (& dotnet --list-sdks 2>$null) -join "`n" }
-foreach ($major in @('8', '10')) {
-    if ($sdks -notmatch "(?m)^$major\.") { $missing[".NET SDK $major"] = "Microsoft.DotNet.SDK.$major" }
-}
+# A newer SDK builds the older targets (net48, net8, net10), so any SDK from 10 up is enough.
+$sdkMajors = @([regex]::Matches($sdks, '(?m)^(\d+)\.') | ForEach-Object { [int]$_.Groups[1].Value })
+if (-not ($sdkMajors | Where-Object { $_ -ge 10 })) { $missing['.NET SDK 10 or later'] = 'Microsoft.DotNet.SDK.10' }
 if ($missing.Count -gt 0) {
     Write-Host "Missing: $($missing.Keys -join ', '). Install with:" -ForegroundColor Red
     foreach ($package in $missing.Values) { Write-Host "  winget install $package" }
