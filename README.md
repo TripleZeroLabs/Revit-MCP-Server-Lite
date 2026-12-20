@@ -49,8 +49,11 @@ and the entry on its own to `%LocalAppData%\RevitMcpLite\mcp-config.json`.
    when it starts.
 2. Open Claude's settings file in Notepad. Paste the path into the File Explorer address bar, or use
    **Settings > Developer > Edit Config** in Claude if you have it.
-   - Standard Claude Desktop: `%APPDATA%\Claude\claude_desktop_config.json`
-   - Organization-managed Claude Desktop: `%LOCALAPPDATA%\Claude-3p\claude_desktop_config.json`
+   **Connect to Claude.txt** names the file for the Claude found on your computer. It depends on how Claude was installed:
+   - Standard installer: `%APPDATA%\Claude\claude_desktop_config.json`
+   - Microsoft Store: `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude\claude_desktop_config.json`
+     (with this version, the file in `%APPDATA%\Claude` is not the one Claude reads)
+   - Organization-managed: `%LOCALAPPDATA%\Claude-3p\claude_desktop_config.json`
 3. Add this entry inside the `"mcpServers"` section (put a comma after the previous entry if there is one):
 
    ```json

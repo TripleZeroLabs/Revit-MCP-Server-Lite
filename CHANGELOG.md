@@ -21,6 +21,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - silent installs: `msiexec /i RevitMcpLite-<version>.msi /qn ADDLOCAL=Server,Revit2025`.
 - After installing, the MSI writes `Connect to Claude.txt` and `mcp-config.json` with the user's own
   paths, and adds a Start menu shortcut, Revit MCP Lite > Connect to Claude.
+  The instructions name the settings file of the Claude Desktop found on the computer, whether it came
+  from the standard installer, the Microsoft Store or an organization.
 - Triple Zero Labs branding in the installer wizard and in Settings > Apps.
 - The MSI and the add-in DLLs are code-signed by Triple Zero Labs LLC (Azure Artifact Signing).
 

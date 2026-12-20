@@ -20,7 +20,7 @@
   <?define RegKey = Software\TripleZeroLabs\RevitMcpLite ?>
 
   <Package Name="Revit MCP Lite"
-           Manufacturer="TripleZeroLabs"
+           Manufacturer="Triple Zero Labs"
            Version="$(Version)"
            UpgradeCode="CFC8A04F-FF53-4E30-9889-B2C525CF360A"
            Scope="perUser"
@@ -45,7 +45,7 @@
     <!-- Wizard: welcome, license, choose Revit versions, install, finish. -->
     <ui:WixUI Id="WixUI_FeatureTree" />
     <WixVariable Id="WixUILicenseRtf" Value="License.rtf" />
-    <!-- Triple Zero Labs artwork instead of WiX's default red CD (see art\make-art.ps1). -->
+    <!-- Triple Zero Labs artwork instead of WiX's default red CD. -->
     <WixVariable Id="WixUIBannerBmp" Value="art\banner.bmp" />
     <WixVariable Id="WixUIDialogBmp" Value="art\dialog.bmp" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Show how to connect Claude" />

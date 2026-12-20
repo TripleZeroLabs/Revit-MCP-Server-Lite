@@ -1,6 +1,7 @@
 import { writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
+import { findClaudeDesktopInstalls, type ClaudeDesktopInstall } from "./claudeDesktop.js";
 
 const SERVER_NAME = "revit-mcp-lite";
 
@@ -10,6 +11,41 @@ const SERVER_NAME = "revit-mcp-lite";
  * real paths, to the folder above the server (%LocalAppData%\RevitMcpLite).
  * It never edits Claude's own settings.
  */
+/**
+ * Step 2 of the Claude Desktop instructions: names the settings file of the Claude found on
+ * this computer, since each kind of installation keeps it somewhere else.
+ */
+function settingsFileStep(installs: ClaudeDesktopInstall[]): string {
+  const tip = `   Tip: paste the path into the File Explorer address bar, or in Claude use
+   Settings > Developer > Edit Config if you have it.
+   If the file doesn't exist yet, create it with exactly the JSON at the end of this file.`;
+
+  const inUse = installs.filter((install) => install.inUse);
+  if (inUse.length === 0) {
+    return `2. Open Claude's settings file in Notepad. Claude Desktop was not found on this computer;
+   once it is installed and has been started, the file is one of these:
+     Standard installer:    %APPDATA%\\Claude\\claude_desktop_config.json
+     Microsoft Store:       %LOCALAPPDATA%\\Packages\\Claude_pzs8sxrjxfjjc\\LocalCache\\Roaming\\Claude\\claude_desktop_config.json
+     Organization-managed:  %LOCALAPPDATA%\\Claude-3p\\claude_desktop_config.json
+   With the Microsoft Store version, the file in %APPDATA%\\Claude is not the one Claude reads.
+${tip}`;
+  }
+
+  const [first, ...others] = inUse;
+  const lines = [
+    `2. Open Claude's settings file in Notepad. On this computer (${first.label}) it is:`,
+    `     ${first.configPath}`,
+  ];
+  if (others.length > 0) {
+    lines.push("   More than one Claude was found. If that file has no effect, use:");
+    for (const other of others) lines.push(`     ${other.configPath}   (${other.label})`);
+  }
+  if (first.kind === "store") {
+    lines.push("   This is the Microsoft Store version: the file in %APPDATA%\\Claude is not the one it reads.");
+  }
+  return `${lines.join("\n")}\n${tip}`;
+}
+
 export function writeConnectInfo(): string {
   const node = process.execPath;
   const serverJs = fileURLToPath(import.meta.url);
@@ -33,12 +69,7 @@ CLAUDE DESKTOP
 1. Quit Claude completely: right-click its icon in the taskbar tray and choose Quit.
    (Claude reads its settings only when it starts.)
 
-2. Open Claude's settings file in Notepad. It is one of these:
-     Standard Claude Desktop:              %APPDATA%\\Claude\\claude_desktop_config.json
-     Organization-managed Claude Desktop:  %LOCALAPPDATA%\\Claude-3p\\claude_desktop_config.json
-   Tip: paste the path into the File Explorer address bar, or in Claude use
-   Settings > Developer > Edit Config if you have it.
-   If the file doesn't exist yet, create it with exactly the JSON at the end of this file.
+${settingsFileStep(findClaudeDesktopInstalls(SERVER_NAME))}
 
 3. Find the "mcpServers" section and add this entry between its { and }:
 

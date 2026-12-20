@@ -13,3 +13,6 @@ dist/
 
 # Signing client downloaded by scripts/build.ps1
 .tools/
+
+# Affinity lock files
+*~lock~

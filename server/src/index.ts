@@ -3,6 +3,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { registerTools } from "./tools/register.js";
 import { getDatabase } from "./database/db.js";
 import { writeConnectInfo } from "./connectInfo.js";
+import { findClaudeDesktopInstalls } from "./claudeDesktop.js";
 
 // Injected by esbuild from package.json.
 declare const __SERVER_VERSION__: string;
@@ -16,6 +17,12 @@ async function main() {
   // Run by the installer: write the Claude connection instructions and exit.
   if (process.argv.includes("--write-connect-info")) {
     console.log(writeConnectInfo());
+    return;
+  }
+
+  // Support aid: print the Claude Desktop installations found on this computer.
+  if (process.argv.includes("--detect-clients")) {
+    console.log(JSON.stringify(findClaudeDesktopInstalls("revit-mcp-lite"), null, 2));
     return;
   }
 
