@@ -133,8 +133,8 @@ Pushing a tag such as `v1.0.0` runs `.github/workflows/release.yml`, which build
 Signing uses [Azure Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/). When `AZURE_TENANT_ID`,
 `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `ARTIFACT_SIGNING_ENDPOINT`, `ARTIFACT_SIGNING_ACCOUNT` and
 `ARTIFACT_SIGNING_PROFILE` are set (as environment variables locally, as repository secrets in CI), `build.ps1` signs
-our own DLLs and the MSI; otherwise it builds unsigned with a warning. `-RequireSigning`, which tag builds use, fails
-the build instead. The build also needs `signtool.exe` from the Windows SDK.
+our own DLLs and the MSI (this also needs `signtool.exe` from the Windows SDK). Signing is optional: without
+those settings, for example in a fork, it builds unsigned with a warning. Pass `-RequireSigning` to fail instead.
 
 ## Layout
 

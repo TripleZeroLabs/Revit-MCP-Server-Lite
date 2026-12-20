@@ -34,8 +34,8 @@ jobs:
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
-      # Signs with Azure Artifact Signing when these repository secrets are set. A tag build
-      # requires them, so a release is never published unsigned.
+      # Signs with Azure Artifact Signing when these repository secrets are set; without them
+      # (for example in a fork) the installer is built unsigned.
       - name: Build installer
         shell: pwsh
         env:
@@ -47,7 +47,7 @@ jobs:
           ARTIFACT_SIGNING_PROFILE: ${{ secrets.ARTIFACT_SIGNING_PROFILE }}
         run: |
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            ./scripts/build.ps1 -Version ($env:GITHUB_REF_NAME -replace '^v', '') -RequireSigning
+            ./scripts/build.ps1 -Version ($env:GITHUB_REF_NAME -replace '^v', '')
           } else {
             ./scripts/build.ps1
           }
