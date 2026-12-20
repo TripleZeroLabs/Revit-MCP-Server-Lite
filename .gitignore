@@ -10,3 +10,6 @@ server/build/
 
 # Build output
 dist/
+
+# Signing client downloaded by scripts/build.ps1
+.tools/

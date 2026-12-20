@@ -17,8 +17,7 @@ Supports Revit 2023, 2024, 2025, 2026 and 2027.
 
 1. Close Revit.
 2. Download `RevitMcpLite-<version>.msi` from the [releases page](https://github.com/TripleZeroLabs/Revit-MCP-Server-Lite/releases) and open it.
-   No admin rights are needed. The file isn't code-signed yet, so Windows may show "Windows protected your PC":
-   click **More info**, then **Run anyway**.
+   No admin rights are needed. The installer and the add-in are code-signed by Triple Zero Labs LLC.
 3. Follow the wizard. On the **Custom Setup** page, the Revit versions found on the computer are already selected;
    tick any others you want.
 4. On the last page, leave **Show how to connect Claude** ticked and click **Finish**. It opens
@@ -130,6 +129,12 @@ Pass `-Years 2025,2026` to choose versions by hand. Build the server with `npm i
 `server\`, and point your client at `server\build\index.mjs` using your own Node.js.
 
 Pushing a tag such as `v1.0.0` runs `.github/workflows/release.yml`, which builds the installer and attaches it to a GitHub release.
+
+Signing uses [Azure Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/). When `AZURE_TENANT_ID`,
+`AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `ARTIFACT_SIGNING_ENDPOINT`, `ARTIFACT_SIGNING_ACCOUNT` and
+`ARTIFACT_SIGNING_PROFILE` are set (as environment variables locally, as repository secrets in CI), `build.ps1` signs
+our own DLLs and the MSI; otherwise it builds unsigned with a warning. `-RequireSigning`, which tag builds use, fails
+the build instead. The build also needs `signtool.exe` from the Windows SDK.
 
 ## Layout
 

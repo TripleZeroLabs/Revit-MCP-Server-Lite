@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - After installing, the MSI writes `Connect to Claude.txt` and `mcp-config.json` with the user's own
   paths, and adds a Start menu shortcut, Revit MCP Lite > Connect to Claude.
 - Triple Zero Labs branding in the installer wizard and in Settings > Apps.
+- The MSI and the add-in DLLs are code-signed by Triple Zero Labs LLC (Azure Artifact Signing).
 
 ### Changed
 

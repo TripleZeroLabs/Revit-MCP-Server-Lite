@@ -8,15 +8,22 @@
     3. Stages the installer's contents: addin\<year>\ and server\ (with a portable node.exe).
     4. Builds installer\Msi (WiX, restored from NuGet) with those contents, as dist\RevitMcpLite-<version>.msi.
 
-    Requirements: Windows, Node.js 18+, .NET SDK 8 and 10.
+    Code signing (Azure Artifact Signing): when these are set, as environment variables (process or
+    user) or CI secrets, our own DLLs and the MSI are signed and timestamped:
+      AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET      service principal allowed to sign
+      ARTIFACT_SIGNING_ENDPOINT, ARTIFACT_SIGNING_ACCOUNT, ARTIFACT_SIGNING_PROFILE
+    Otherwise the build is unsigned, unless -RequireSigning is passed, which fails it instead.
+
+    Requirements: Windows, Node.js 18+, .NET SDK 8 and 10; for signing, the Windows SDK (signtool.exe).
 
 .EXAMPLE
     .\scripts\build.ps1
 .EXAMPLE
-    .\scripts\build.ps1 -Version 1.2.0
+    .\scripts\build.ps1 -Version 1.2.0 -RequireSigning
 #>
 param(
-    [string]$Version
+    [string]$Version,
+    [switch]$RequireSigning
 )
 
 $ErrorActionPreference = 'Stop'
@@ -68,6 +75,70 @@ $msiVersion = ($Version -split '[-+]')[0]
 if ($msiVersion -notmatch '^\d+\.\d+\.\d+$') { throw "Version must look like 1.2.3 (got '$Version')." }
 Write-Host "Building Revit MCP Lite $Version"
 
+# --- Code signing setup -------------------------------------------------------
+# Checked before the build, so a misconfiguration fails in seconds, not after a full build.
+function Get-Setting([string]$Name) {
+    $value = [Environment]::GetEnvironmentVariable($Name)
+    if (-not $value) { $value = [Environment]::GetEnvironmentVariable($Name, 'User') }
+    return $value
+}
+$signingSettings = @('AZURE_TENANT_ID', 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET',
+                     'ARTIFACT_SIGNING_ENDPOINT', 'ARTIFACT_SIGNING_ACCOUNT', 'ARTIFACT_SIGNING_PROFILE')
+$signingMissing = @($signingSettings | Where-Object { -not (Get-Setting $_) })
+$sign = $signingMissing.Count -eq 0
+if (-not $sign) {
+    if ($RequireSigning) { throw "Signing is required but not configured. Missing: $($signingMissing -join ', ')." }
+    Write-Host "Not signing: missing $($signingMissing -join ', ')." -ForegroundColor Yellow
+}
+
+if ($sign) {
+    # The signing client authenticates with the AZURE_* variables of its own process: pass on any
+    # that are only saved in the user environment (set after this terminal opened).
+    foreach ($name in $signingSettings) { [Environment]::SetEnvironmentVariable($name, (Get-Setting $name)) }
+
+    # Microsoft's Artifact Signing client, pinned, cached in .tools\ and checked to be Microsoft-signed.
+    $signClientVersion = '1.0.151'
+    $signClientDir = Join-Path $root ".tools\artifact-signing-$signClientVersion"
+    $dlib = Join-Path $signClientDir 'bin\x64\Azure.CodeSigning.Dlib.dll'
+    if (-not (Test-Path $dlib)) {
+        Write-Host "==> Download Artifact Signing client $signClientVersion" -ForegroundColor Cyan
+        $package = Join-Path $env:TEMP "artifactsigning-$signClientVersion.zip"
+        Invoke-WebRequest -UseBasicParsing -OutFile $package -Uri ("https://api.nuget.org/v3-flatcontainer/microsoft.artifactsigning.client/" +
+            "$signClientVersion/microsoft.artifactsigning.client.$signClientVersion.nupkg")
+        Expand-Archive -LiteralPath $package -DestinationPath $signClientDir -Force
+        Remove-Item $package -Force
+    }
+    $dlibSignature = Get-AuthenticodeSignature $dlib
+    if ($dlibSignature.Status -ne 'Valid' -or $dlibSignature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+        throw "The signing client at $dlib is not signed by Microsoft. Delete $signClientDir and run this again."
+    }
+
+    $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+        Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
+    if (-not $signtool) { throw 'signtool.exe not found. Install the Windows SDK: winget install Microsoft.WindowsSDK.10.0.26100' }
+
+    $signingMetadata = Join-Path $dist 'signing-metadata.json'
+    New-Item -ItemType Directory -Force -Path $dist | Out-Null
+    [ordered]@{
+        Endpoint               = Get-Setting 'ARTIFACT_SIGNING_ENDPOINT'
+        CodeSigningAccountName = Get-Setting 'ARTIFACT_SIGNING_ACCOUNT'
+        CertificateProfileName = Get-Setting 'ARTIFACT_SIGNING_PROFILE'
+    } | ConvertTo-Json | Set-Content -Path $signingMetadata -Encoding ASCII
+}
+
+# Signs and timestamps files in one signtool call, then checks every signature.
+function Invoke-Sign([string]$What, [string[]]$Files, [string[]]$ExtraArgs = @()) {
+    if (-not $sign) { return }
+    Invoke-Checked "Sign $What" {
+        & $signtool.FullName sign /fd SHA256 /tr 'http://timestamp.acs.microsoft.com' /td SHA256 @ExtraArgs `
+            /dlib $dlib /dmdf $signingMetadata @Files
+    }
+    foreach ($file in $Files) {
+        $signature = Get-AuthenticodeSignature $file
+        if ($signature.Status -ne 'Valid') { throw "Signature check failed for $file`: $($signature.Status)" }
+    }
+}
+
 # --- 1. MCP server ----------------------------------------------------------
 Push-Location (Join-Path $root 'server')
 try {
@@ -115,6 +186,13 @@ $nodeUrl = "https://nodejs.org/dist/$nodeVersion/win-x64/node.exe"
 Write-Host "==> Download portable Node.js $nodeVersion" -ForegroundColor Cyan
 Invoke-WebRequest -Uri $nodeUrl -OutFile (Join-Path $serverDist 'node.exe') -UseBasicParsing
 
+# Our own DLLs only: third-party ones and node.exe carry their publishers' signatures.
+$ownDlls = foreach ($year in $years) {
+    Join-Path $stage "addin\$year\RevitMcpLite\RevitMcpLite.dll"
+    Join-Path $stage "addin\$year\RevitMcpLite\Commands\RevitMcpLite.CommandSet\$year\RevitMcpLite.CommandSet.dll"
+}
+Invoke-Sign 'add-in DLLs' @($ownDlls)
+
 # --- 4. MSI -------------------------------------------------------------------
 # Rebuild: WiX does not notice a changed Version or payload and would reuse a stale package.
 $msiOut = Join-Path $dist 'msi-build'
@@ -126,4 +204,9 @@ $msi = Join-Path $dist "RevitMcpLite-$Version.msi"
 Copy-Item (Join-Path $msiOut 'RevitMcpLite.msi') $msi
 Remove-Item $stage, $msiOut -Recurse -Force
 
-Write-Host "Installer: $msi" -ForegroundColor Green
+# /d and /du are the program name and link Windows shows when the MSI is opened.
+Invoke-Sign 'MSI' @($msi) @('/d', 'Revit MCP Lite', '/du', 'https://github.com/TripleZeroLabs/Revit-MCP-Server-Lite')
+if ($sign) { Remove-Item $signingMetadata -Force }
+
+$status = if ($sign) { 'signed' } else { 'unsigned' }
+Write-Host "Installer ($status): $msi" -ForegroundColor Green
