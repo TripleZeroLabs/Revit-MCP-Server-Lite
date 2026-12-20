@@ -41,7 +41,26 @@
             <!-- Shown only when the server is on -->
             <StackPanel x:Name="OnSection" Margin="0,20,0,0">
 
-                <TextBlock Text="Server address" FontWeight="SemiBold" Margin="0,0,0,6" />
+                <!-- Which Claude clients will start the MCP server, filled in by the code-behind.
+                     Hidden when the server is not installed (a build-dev.ps1 deployment). -->
+                <StackPanel x:Name="ClaudeSection" Margin="0,0,0,20">
+                    <TextBlock Text="Claude" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <StackPanel x:Name="ClaudeList" />
+                    <TextBlock x:Name="ClaudeHint"
+                               Style="{StaticResource OS2.Text.Caption}"
+                               TextWrapping="Wrap"
+                               Text="Checking which Claude apps are connected..." />
+                    <Button x:Name="ConnectButton"
+                            Style="{StaticResource OS2.Button.Secondary}"
+                            Content="Connect Claude"
+                            HorizontalAlignment="Left"
+                            MinWidth="120"
+                            Margin="0,10,0,0"
+                            Visibility="Collapsed"
+                            Click="OnConnectClaude" />
+                </StackPanel>
+
+                <TextBlock Text="Add-in address (internal)" FontWeight="SemiBold" Margin="0,0,0,6" />
 
                 <!-- Read-only field with the copy button inside its border -->
                 <Border BorderBrush="{DynamicResource OS2.Brush.Border}"
@@ -75,7 +94,8 @@
                 <TextBlock x:Name="AddressHint"
                            Style="{StaticResource OS2.Text.Caption}"
                            Margin="0,6,0,0"
-                           Text="Your AI client finds this address automatically. Copy it only if you need to set the port by hand." />
+                           TextWrapping="Wrap"
+                           Text="Nothing to enter in Claude: the MCP server that Claude starts finds this address by itself. Copy it only if you need to set the port by hand." />
 
                 <Border Style="{StaticResource OS2.Banner.Info}" Margin="0,16,0,0">
                     <StackPanel>
@@ -83,7 +103,7 @@
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource OS2.Brush.Primary}"
                                    Margin="0,0,0,2" />
-                        <TextBlock Text="Open your AI client (Claude Desktop, Claude Code or another MCP client) and ask it to run say_hello. If it answers with your Revit version, you are connected." />
+                        <TextBlock Text="Open your AI client (Claude Desktop, Claude Code or another MCP client) in a new conversation and ask it to run say_hello. If it answers with your Revit version, you are connected." />
                     </StackPanel>
                 </Border>
             </StackPanel>

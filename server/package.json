@@ -1,6 +1,6 @@
 {
     "name": "revit-mcp-lite-server",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "private": true,
     "description": "Minimal MCP server that bridges AI clients to the Revit MCP Lite add-in",
     "type": "module",
@@ -8,7 +8,7 @@
     "scripts": {
         "build": "node esbuild.config.mjs",
         "typecheck": "tsc --noEmit",
-        "test": "npm run build && node test/smoke.mjs && node test/detect.mjs"
+        "test": "npm run build && node test/smoke.mjs && node test/detect.mjs && node test/clients.mjs"
     },
     "license": "MIT",
     "engines": {

@@ -4,6 +4,28 @@ All notable changes to Revit MCP Server Lite are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-20
+
+### Added
+
+- The installer connects Claude by itself: it adds the `revit-mcp-lite` server to the settings of every
+  Claude Desktop (standard, Microsoft Store, organization-managed) and Claude Code found for the user.
+  Before, both had to be set up by hand, and the Code tab of the Claude desktop app was easy to miss:
+  it reads `%USERPROFILE%\.claude.json`, not Claude Desktop's settings file.
+  `CONNECTCLAUDE=0` on the `msiexec` command line skips this.
+- **Connect Claude** in the add-in's MCP Server window: it lists each Claude found and whether it is
+  connected, and connects the ones that are not, for example a Claude installed after the add-in.
+- `node.exe index.mjs --client-status`, `--connect-clients` and `--disconnect-clients`, which report
+  and change the same settings from a terminal.
+
+### Changed
+
+- Uninstalling removes the `revit-mcp-lite` entry from the Claude settings it was added to.
+- **Connect to Claude.txt** starts with what is connected on the computer; the manual steps follow.
+- The MCP Server window calls the address the add-in's internal address and says that nothing has to be
+  entered in Claude.
+- The manual Claude Code command uses `--scope user`, so the server is available in every project.
+
 ## [0.2.0] - 2026-12-20
 
 ### Added
@@ -51,5 +73,6 @@ Internal baseline, not published as a release.
 - Script-based installer that bundles a portable `node.exe`.
 - `build-dev.ps1`, which builds the add-in and deploys it to every installed Revit version.
 
+[0.2.1]: https://github.com/TripleZeroLabs/Revit-MCP-Server-Lite/releases/tag/v0.2.1
 [0.2.0]: https://github.com/TripleZeroLabs/Revit-MCP-Server-Lite/releases/tag/v0.2.0
 [0.1.0]: https://github.com/TripleZeroLabs/Revit-MCP-Server-Lite/commit/338f1be

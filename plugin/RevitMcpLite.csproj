@@ -3,7 +3,7 @@
         <OutputType>Library</OutputType>
         <AssemblyName>RevitMcpLite</AssemblyName>
         <RootNamespace>RevitMcpLite</RootNamespace>
-        <Version>0.2.0</Version>
+        <Version>0.2.1</Version>
         <Product>Revit MCP Lite</Product>
         <UseWPF>true</UseWPF>
         <Configurations>Debug R23;Debug R24;Debug R25;Debug R26;Debug R27;Release R23;Release R24;Release R25;Release R26;Release R27</Configurations>

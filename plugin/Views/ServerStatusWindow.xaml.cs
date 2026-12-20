@@ -1,17 +1,23 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using RevitMcpLite.Configuration;
+using RevitMcpLite.Utils;
 using TripleZeroLabs.Os2;
 
 namespace RevitMcpLite.Views
 {
     /// <summary>
     /// Shown after the MCP server is turned on or off from the ribbon.
-    /// When on, it shows the server address (with a copy button) and what to do next.
+    /// When on, it shows which Claude apps are connected (with a button to connect the rest),
+    /// the add-in's address (with a copy button) and what to do next.
     /// </summary>
     public partial class ServerStatusWindow : Window
     {
@@ -33,6 +39,10 @@ namespace RevitMcpLite.Views
             if (isOn)
             {
                 AddressBox.Text = address;
+                if (ClaudeClients.ServerInstalled)
+                    Loaded += async (sender, e) => await ShowClaude(ClaudeClients.GetStatusAsync());
+                else
+                    ClaudeSection.Visibility = Visibility.Collapsed;
             }
             else
             {
@@ -71,6 +81,62 @@ namespace RevitMcpLite.Views
                 AddressBox.Focus();
                 AddressBox.SelectAll();
             }
+        }
+
+        private async void OnConnectClaude(object sender, RoutedEventArgs e)
+        {
+            ConnectButton.IsEnabled = false;
+            await ShowClaude(ClaudeClients.ConnectAsync());
+            ConnectButton.IsEnabled = true;
+        }
+
+        /// <summary>
+        /// Lists the Claude apps found, one line each, and offers Connect Claude when one of them
+        /// does not have the server in its settings yet.
+        /// </summary>
+        private async Task ShowClaude(Task<List<ClaudeClient>> query)
+        {
+            List<ClaudeClient> clients;
+            try { clients = await query; }
+            catch (Exception) { clients = null; }
+
+            ClaudeList.Children.Clear();
+            ConnectButton.Visibility = Visibility.Collapsed;
+
+            if (clients == null)
+            {
+                ClaudeHint.Text = "Could not check Claude's settings. See Connect to Claude in the Start menu to connect by hand.";
+                return;
+            }
+            if (clients.Count == 0)
+            {
+                ClaudeHint.Text = "Claude Desktop and Claude Code were not found for this Windows user. After installing one and opening it once, come back here and click Connect Claude.";
+                ConnectButton.Visibility = Visibility.Visible;
+                return;
+            }
+
+            foreach (ClaudeClient client in clients)
+            {
+                var dot = new Ellipse { Width = 8, Height = 8, Margin = new Thickness(2, 6, 8, 0), VerticalAlignment = VerticalAlignment.Top };
+                if (client.IsConnected)
+                    dot.SetResourceReference(Shape.FillProperty, "OS2.Brush.Success");
+                else if (client.State == "unreadable")
+                    dot.SetResourceReference(Shape.FillProperty, Os2ResourceKey.Brush.Danger);
+                else
+                    dot.SetResourceReference(Shape.FillProperty, "OS2.Brush.Border");
+
+                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+                DockPanel.SetDock(dot, Dock.Left);
+                row.Children.Add(dot);
+                row.Children.Add(new TextBlock { Text = $"{client.Label}: {client.Message}", TextWrapping = TextWrapping.Wrap });
+                ClaudeList.Children.Add(row);
+            }
+
+            bool todo = clients.Any(client => client.State == "not-connected");
+            ConnectButton.Visibility = todo ? Visibility.Visible : Visibility.Collapsed;
+            ClaudeHint.Text = todo
+                ? "Connect Claude adds the Revit MCP Lite server to the settings of each Claude listed as not connected."
+                : "Claude starts the Revit MCP Lite server by itself; there is nothing to set up in Claude.";
         }
 
         private void OnAutoStartChanged(object sender, RoutedEventArgs e)

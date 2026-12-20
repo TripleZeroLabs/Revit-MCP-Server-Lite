@@ -3,7 +3,7 @@
     <PropertyGroup>
         <AssemblyName>RevitMcpLite.CommandSet</AssemblyName>
         <RootNamespace>RevitMcpLite.CommandSet</RootNamespace>
-        <Version>0.2.0</Version>
+        <Version>0.2.1</Version>
         <LangVersion>latest</LangVersion>
         <UseWPF>true</UseWPF>
         <ImplicitUsings>true</ImplicitUsings>

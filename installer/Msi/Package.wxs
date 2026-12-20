@@ -7,11 +7,12 @@
     %LocalAppData%\RevitMcpLite\server\                                        (MCP server + bundled node.exe)
     %LocalAppData%\RevitMcpLite\Connect to Claude.txt, mcp-config.json         (written by the server after install)
     Start menu > Revit MCP Lite > Connect to Claude
+    a "revit-mcp-lite" entry in the settings of every Claude Desktop and Claude Code found
+    (added by the server after install, removed on uninstall; CONNECTCLAUDE=0 skips it)
 
   Revit versions found on the computer are selected by default; the others can be ticked in the
   wizard, or from the command line:
     msiexec /i RevitMcpLite-<version>.msi ADDLOCAL=Server,Revit2025,Revit2026
-  It never edits Claude's own settings.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
@@ -48,7 +49,7 @@
     <!-- Triple Zero Labs artwork instead of WiX's default red CD. -->
     <WixVariable Id="WixUIBannerBmp" Value="art\banner.bmp" />
     <WixVariable Id="WixUIDialogBmp" Value="art\dialog.bmp" />
-    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Show how to connect Claude" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Show what was connected to Claude" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
     <UI>
       <Publish Dialog="ExitDialog" Control="Finish" Property="WixShellExecTarget"
@@ -60,14 +61,30 @@
     <CustomAction Id="OpenConnectInfo" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixShellExec"
                   Impersonate="yes" Return="ignore" />
 
-    <!-- After the files are in place, the server writes "Connect to Claude.txt" and mcp-config.json
-         with this user's real paths. Ignored on failure: they are instructions, not part of the add-in. -->
+    <!-- After the files are in place, the server adds itself to the settings of every Claude Desktop
+         and Claude Code it finds (server\src\clients.ts), then writes "Connect to Claude.txt" and
+         mcp-config.json with this user's real paths and what it connected.
+         CONNECTCLAUDE=0 on the command line leaves Claude's settings alone; it is not remembered,
+         so pass it again when upgrading.
+         Ignored on failure: the add-in works without it, and Connect Claude in Revit can redo it. -->
+    <Property Id="CONNECTCLAUDE" Value="1" Secure="yes" />
+    <SetProperty Id="ConnectClientsFlag" Sequence="execute" Before="SetWriteConnectInfo"
+                 Value=" --connect-clients" Condition="CONNECTCLAUDE &lt;&gt; 0" />
     <SetProperty Id="WriteConnectInfo" Sequence="execute" Before="WriteConnectInfo"
-                 Value="&quot;[ServerFolder]node.exe&quot; &quot;[ServerFolder]index.mjs&quot; --write-connect-info" />
+                 Value="&quot;[ServerFolder]node.exe&quot; &quot;[ServerFolder]index.mjs&quot; --write-connect-info[ConnectClientsFlag]" />
     <CustomAction Id="WriteConnectInfo" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+
+    <!-- On a real uninstall (not the removal half of an upgrade), take the entry out of Claude's
+         settings again, while node.exe and the server are still there to do it. -->
+    <SetProperty Id="DisconnectClients" Sequence="execute" Before="DisconnectClients"
+                 Value="&quot;[ServerFolder]node.exe&quot; &quot;[ServerFolder]index.mjs&quot; --disconnect-clients" />
+    <CustomAction Id="DisconnectClients" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
                   Execute="deferred" Impersonate="yes" Return="ignore" />
     <InstallExecuteSequence>
       <Custom Action="WriteConnectInfo" After="InstallFiles" Condition="NOT (REMOVE~=&quot;ALL&quot;)" />
+      <Custom Action="DisconnectClients" Before="RemoveFiles"
+              Condition="(REMOVE~=&quot;ALL&quot;) AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
 
     <!-- Directories -->
@@ -124,7 +141,7 @@
       </Component>
 
       <Component Id="StartMenuShortcut" Directory="AppMenuFolder">
-        <Shortcut Id="ConnectShortcut" Name="Connect to Claude" Description="How to add Revit MCP Lite to Claude"
+        <Shortcut Id="ConnectShortcut" Name="Connect to Claude" Description="What Revit MCP Lite connected to Claude, and how to connect by hand"
                   Target="[INSTALLFOLDER]Connect to Claude.txt" Icon="ProductIcon" />
         <RegistryValue Root="HKCU" Key="$(RegKey)" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
         <RemoveFolder Id="RemoveAppMenuFolder" On="uninstall" />

@@ -2,15 +2,31 @@ import { writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 import { findClaudeDesktopInstalls, type ClaudeDesktopInstall } from "./claudeDesktop.js";
-
-const SERVER_NAME = "revit-mcp-lite";
+import { SERVER_NAME, claudeCodeConfigPath, runClients, type ClientReport } from "./clients.js";
 
 /**
- * `node.exe index.mjs --write-connect-info`: run by the installer after it copies
- * the files. Writes "Connect to Claude.txt" and mcp-config.json, with this user's
- * real paths, to the folder above the server (%LocalAppData%\RevitMcpLite).
- * It never edits Claude's own settings.
+ * The top of "Connect to Claude.txt": what is connected on this computer right now, so most
+ * people can stop reading there.
  */
+function summary(report: ClientReport): string {
+  const lines: string[] = [];
+  const kinds = new Set(report.clients.map((client) => client.client));
+  for (const client of report.clients) lines.push(`  ${client.label}: ${client.message}`);
+  if (!kinds.has("claude-desktop")) lines.push("  Claude Desktop: not found on this computer.");
+  if (!kinds.has("claude-code")) lines.push("  Claude Code: not found on this computer.");
+
+  const todo = report.clients.some((client) => client.state === "not-connected" || client.state === "unreadable");
+  lines.push("");
+  lines.push(
+    report.clients.length > 0 && !todo
+      ? `Nothing else to set up. Open Revit, then ask Claude to "call say_hello": it should answer
+with your Revit version. The steps below are only needed to connect by hand.`
+      : `To connect a Claude you install later, or one listed as not connected: in Revit, click
+MCP Server on the Add-Ins tab, then Connect Claude. Or follow the steps below by hand.`
+  );
+  return lines.join("\n");
+}
+
 /**
  * Step 2 of the Claude Desktop instructions: names the settings file of the Claude found on
  * this computer, since each kind of installation keeps it somewhere else.
@@ -46,7 +62,14 @@ ${tip}`;
   return `${lines.join("\n")}\n${tip}`;
 }
 
-export function writeConnectInfo(): string {
+/**
+ * `node.exe index.mjs --write-connect-info`: run by the installer after it copies the files
+ * (together with --connect-clients, unless that was turned off). Writes "Connect to Claude.txt"
+ * and mcp-config.json, with this user's real paths, to the folder above the server
+ * (%LocalAppData%\RevitMcpLite). `report` is what --connect-clients just did; without it the
+ * current state is looked up and nothing is changed.
+ */
+export function writeConnectInfo(report: ClientReport = runClients("status")): string {
   const node = process.execPath;
   const serverJs = fileURLToPath(import.meta.url);
   const installDir = dirname(dirname(serverJs));
@@ -64,7 +87,11 @@ export function writeConnectInfo(): string {
   const text = `Connect Claude to Revit MCP Lite
 ================================
 
-CLAUDE DESKTOP
+ON THIS COMPUTER
+
+${summary(report)}
+
+CLAUDE DESKTOP, BY HAND
 
 1. Quit Claude completely: right-click its icon in the taskbar tray and choose Quit.
    (Claude reads its settings only when it starts.)
@@ -81,11 +108,15 @@ ${entryText}
 4. Save the file and start Claude. In a new conversation, ask Claude to "call say_hello".
    It should answer with your Revit version.
 
-CLAUDE CODE
+CLAUDE CODE, BY HAND
 
 Run this in a terminal:
 
-  claude mcp add ${SERVER_NAME} -- "${node}" "${serverJs}"
+  claude mcp add --scope user ${SERVER_NAME} -- "${node}" "${serverJs}"
+
+If the terminal does not know "claude" (the Code tab of the Claude desktop app does not add it),
+use Connect Claude in Revit instead, or add the entry below to "mcpServers" in
+${claudeCodeConfigPath()}
 
 OTHER MCP CLIENTS (Cursor, VS Code, ...)
 
@@ -99,8 +130,11 @@ IN REVIT
 The add-in's server starts when Revit opens. The "MCP Server" button on the Add-Ins tab
 shows whether it is on, and turns it off or on.
 
-To uninstall, remove "Revit MCP Lite" in Windows Settings > Apps, then remove the
-"${SERVER_NAME}" entry from Claude's settings file.
+The address that window shows (127.0.0.1 and a port) is used by the Revit MCP Lite server, not by
+Claude: there is nothing to type into Claude.
+
+To uninstall, remove "Revit MCP Lite" in Windows Settings > Apps. That also takes the
+"${SERVER_NAME}" entry out of the Claude settings files it was added to.
 `;
 
   const crlf = (s: string) => s.replace(/\r?\n/g, "\r\n");

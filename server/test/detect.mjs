@@ -41,7 +41,7 @@ function profile() {
     },
     run(...args) {
       return execFileSync(process.execPath, [args[0] ?? built, ...args.slice(1)], {
-        env: { ...process.env, APPDATA: roaming, LOCALAPPDATA: local },
+        env: { ...process.env, APPDATA: roaming, LOCALAPPDATA: local, USERPROFILE: root, CLAUDE_CONFIG_DIR: "" },
         encoding: "utf-8",
       });
     },
